@@ -1,64 +1,39 @@
 include:
+  - component: gitlab.devnw.com/platform/ci-catalog/mr-policy@v1.64.2
+    inputs:
+      image: registry.devnw.com/platform/ci-catalog/signing@sha256:405efbbaeddf74d176b399ac470d574eb92e548b2d5481f0897c50c559df798c
+  - project: platform/ci-catalog
+    file: /workflow.yml
+    ref: v1.64.2
   # Security scanning
   # NOTE: Components are pinned to full ci-catalog release tags (SRE-172); a
   # partial ref like @1.55 floats to whatever patch is newest. Bump deliberately.
-  - component: gitlab.com/devnw/ci-catalog/security-gitleaks@aad997d40e358eeef7ec943f761498341c37c724
+  - component: gitlab.devnw.com/platform/ci-catalog/security-gitleaks@v1.58.0
     inputs:
-      tags: [company, dedicated, linux, x86]
+      tags: [container-build, linux, amd64]
 
   # SBOM generation and scanning
-  - component: gitlab.com/devnw/ci-catalog/sbom-generate@aad997d40e358eeef7ec943f761498341c37c724
+  - component: gitlab.devnw.com/platform/ci-catalog/sbom-generate@v1.58.0
     inputs:
-      tags: [company, dedicated, linux, x86]
+      tags: [container-build, linux, amd64]
 
-  - component: gitlab.com/devnw/ci-catalog/sbom-scan@aad997d40e358eeef7ec943f761498341c37c724
+  - component: gitlab.devnw.com/platform/ci-catalog/sbom-scan@v1.58.0
     inputs:
-      tags: [company, dedicated, linux, x86]
+      tags: [container-build, linux, amd64]
 
   # Release creation
-  - component: gitlab.com/devnw/ci-catalog/release-semantic@aad997d40e358eeef7ec943f761498341c37c724
+  - component: gitlab.devnw.com/platform/ci-catalog/release-semantic@v1.58.0
     inputs:
       release_auth: job_token
       stage: release
-      tags: [company, dedicated, linux, x86]
+      tags: [container-build, linux, amd64]
 
-# Fork protection: Control pipeline execution for security
-# - Always run on default branch and protected branches
-# - Auto-run for MRs from same project (not forks)
-# - Require manual trigger for MRs from forks
-workflow:
-  # SRE-172: a newer commit on the same ref cancels the superseded pipeline's
-  # interruptible jobs. create-release (release-semantic) is non-interruptible.
-  auto_cancel:
-    on_job_failure: all
-    on_new_commit: interruptible
-  rules:
-    # Run on default branch
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
-    # Run on protected branches
-    - if: $CI_COMMIT_REF_PROTECTED == "true"
-    # Auto-run for MRs from same project (not a fork)
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_SOURCE_PROJECT_ID == $CI_PROJECT_ID
-    # Fork MRs never auto-run (security protection). `when: manual` is
-    # not valid in workflow rules (it fails pipeline creation outright);
-    # maintainers can run fork changes via the web "Run pipeline" rule
-    # below after review.
-    - if: $CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_SOURCE_PROJECT_ID != $CI_PROJECT_ID
-      when: never
-    # Allow manually triggered pipelines from the UI
-    - if: $CI_PIPELINE_SOURCE == "web"
-    # Run on tags
-    - if: $CI_COMMIT_TAG
 
 default:
   # Every local job here is read-only validation/test work, safe to cancel
   # when superseded. Component side-effect jobs set interruptible: false.
   interruptible: true
-  tags:
-    - company
-    - dedicated
-    - linux
-    - x86
+  tags: [container-build, linux, amd64]
 
 stages:
   - validate
@@ -69,7 +44,6 @@ stages:
 
 variables:
   # Full history enables security scanners to detect historical secrets.
-  GIT_DEPTH: 0
 
 # Validate Vimscript syntax - check for basic vimscript errors
 validate-vimscript:
